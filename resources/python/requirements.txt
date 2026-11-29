@@ -1,0 +1,3 @@
+# Dependensi opsional untuk Transkripsi Offline (faster-whisper) di Windows 11
+# Jalankan: pip install -r resources/python/requirements.txt
+faster-whisper>=1.1.0
