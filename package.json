@@ -6,7 +6,7 @@
   "author": "iman.mn_",
   "license": "Proprietary",
   "copyright": "Copyright © iman.mn_",
-  "main": "dist-electron/main.js",
+  "main": "dist-electron/main/main.js",
   "scripts": {
     "dev": "concurrently \"vite\" \"wait-on http://localhost:5173 && tsc -p tsconfig.electron.json && electron .\"",
     "build:renderer": "vite build",
