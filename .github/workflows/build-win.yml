@@ -1,0 +1,57 @@
+name: Build MaxSubtitle Windows 11 Installer (.exe)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Run core broadcast & subtitle tests
+        run: npm test
+
+      - name: Build Electron & Renderer
+        run: npm run build
+
+      - name: Download & bundle Windows FFmpeg/FFprobe binaries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path "resources/ffmpeg" | Out-Null
+          $zipPath = Join-Path $env:RUNNER_TEMP "ffmpeg-win64.zip"
+          $extractDir = Join-Path $env:RUNNER_TEMP "ffmpeg-extract"
+          curl.exe -L --retry 3 --fail -o $zipPath "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip"
+          Expand-Archive -Path $zipPath -DestinationPath $extractDir -Force
+          $ffmpegExe = Get-ChildItem -Path $extractDir -Filter "ffmpeg.exe" -Recurse | Select-Object -First 1
+          $ffprobeExe = Get-ChildItem -Path $extractDir -Filter "ffprobe.exe" -Recurse | Select-Object -First 1
+          if (-not $ffmpegExe -or -not $ffprobeExe) {
+            throw "ffmpeg.exe or ffprobe.exe not found in downloaded archive"
+          }
+          Copy-Item $ffmpegExe.FullName -Destination "resources/ffmpeg/ffmpeg.exe" -Force
+          Copy-Item $ffprobeExe.FullName -Destination "resources/ffmpeg/ffprobe.exe" -Force
+          Get-ChildItem "resources/ffmpeg"
+
+      - name: Package Windows 11 NSIS Installer (.exe)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - name: Upload MaxSubtitle Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MaxSubtitle-Win11-Installer
+          path: release/MaxSubtitle-Setup-*.exe
+          retention-days: 30
